@@ -1050,12 +1050,39 @@ function renderReports() {
   const periodSelect = document.getElementById('report-period');
   const dateInput = document.getElementById('report-date');
   if (!dateInput.value) dateInput.value = TODAY();
+  const customFromInput = document.getElementById('report-custom-from');
+  const customToInput = document.getElementById('report-custom-to');
+  if (!customToInput.value) customToInput.value = TODAY();
+  if (!customFromInput.value) {
+    const start = new Date(); start.setDate(start.getDate() - 6);
+    customFromInput.value = localDateStr(start);
+  }
   const period = periodSelect.value;
-  dateInput.classList.toggle('hidden', period === 'alltime');
-  document.getElementById('btn-report-today').classList.toggle('hidden', period === 'alltime');
+  const isCustom = period === 'custom';
+  document.getElementById('report-date-label').classList.toggle('hidden', isCustom || period === 'alltime');
+  document.getElementById('report-custom-from-label').classList.toggle('hidden', !isCustom);
+  document.getElementById('report-custom-to-label').classList.toggle('hidden', !isCustom);
+  document.getElementById('btn-report-today').classList.toggle('hidden', isCustom || period === 'alltime');
 
+  let range;
+  if (isCustom) {
+    const from = customFromInput.value;
+    const to = customToInput.value;
+    if (!from || !to) {
+      document.getElementById('report-range-label').textContent = 'Select both a start date and an end date to generate this report.';
+      lastReportData = null;
+      return;
+    }
+    if (from > to) {
+      document.getElementById('report-range-label').textContent = 'The start date must be on or before the end date.';
+      lastReportData = null;
+      return;
+    }
+    range = { from, to };
+  } else {
+    range = getReportRange(period, dateInput.value);
+  }
   const anchorDateStr = dateInput.value;
-  const range = getReportRange(period, anchorDateStr);
   const data = reportDataForRange(range.from, range.to);
   lastReportData = data;
 
@@ -1162,16 +1189,20 @@ function renderReports() {
   }
 
   const trendTitles = { daily: 'Last 7 days', weekly: 'Last 8 weeks', monthly: 'Last 12 months', yearly: 'Last 5 years', alltime: 'Last 5 years' };
-  document.getElementById('report-trend-title').textContent = trendTitles[period] || 'Trend';
+  document.getElementById('report-trend-title').textContent = isCustom ? 'Custom range' : (trendTitles[period] || 'Trend');
   const trendBody = document.querySelector('#table-report-trend tbody');
   trendBody.innerHTML = '';
-  getTrendPeriods(period, anchorDateStr).forEach(p => {
-    const dd = reportDataForRange(p.from, p.to);
-    const tr = document.createElement('tr');
-    tr.innerHTML = `<td>${escapeHtml(p.label)}</td><td>${formatMoney(dd.revenue)}</td><td>${formatMoney(dd.expensesTotal)}</td><td>${formatMoney(dd.payrollTotal)}</td><td>${formatMoney(dd.net)}</td>`;
-    if (currentStaffInfo && currentStaffInfo.role !== 'admin' && tr.children[3]) tr.children[3].classList.add('hidden');
-    trendBody.appendChild(tr);
-  });
+  if (isCustom) {
+    trendBody.innerHTML = '<tr class="muted-row"><td colspan="5">Trend comparison is not displayed for a custom date range.</td></tr>';
+  } else {
+    getTrendPeriods(period, anchorDateStr).forEach(p => {
+      const dd = reportDataForRange(p.from, p.to);
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${escapeHtml(p.label)}</td><td>${formatMoney(dd.revenue)}</td><td>${formatMoney(dd.expensesTotal)}</td><td>${formatMoney(dd.payrollTotal)}</td><td>${formatMoney(dd.net)}</td>`;
+      if (currentStaffInfo && currentStaffInfo.role !== 'admin' && tr.children[3]) tr.children[3].classList.add('hidden');
+      trendBody.appendChild(tr);
+    });
+  }
 }
 
 /* ============================================================
@@ -3115,6 +3146,8 @@ function init() {
   document.getElementById('billing-filter-date').addEventListener('change', renderInvoices);
   document.getElementById('report-date').addEventListener('change', renderReports);
   document.getElementById('report-period').addEventListener('change', renderReports);
+  document.getElementById('report-custom-from').addEventListener('change', renderReports);
+  document.getElementById('report-custom-to').addEventListener('change', renderReports);
   document.getElementById('btn-report-today').addEventListener('click', () => {
     document.getElementById('report-date').value = TODAY();
     renderReports();
