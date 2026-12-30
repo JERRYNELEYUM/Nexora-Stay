@@ -258,8 +258,11 @@
               <option value="weekly">Weekly</option>
               <option value="monthly">Monthly</option>
               <option value="yearly">Yearly</option>
+              <option value="custom">Custom Range</option>
             </select>
             <input type="date" id="billing-filter-date" class="hidden">
+            <label id="billing-custom-from-label" class="hidden">From <input type="date" id="billing-custom-from"></label>
+            <label id="billing-custom-to-label" class="hidden">To <input type="date" id="billing-custom-to"></label>
             <button class="btn btn-ghost" id="btn-export-invoices">Export CSV</button>
           </div>
         </div>
@@ -472,8 +475,11 @@
               <option value="weekly">Weekly</option>
               <option value="monthly">Monthly</option>
               <option value="yearly">Yearly</option>
+              <option value="custom">Custom Range</option>
             </select>
             <input type="date" id="expense-filter-date" class="hidden">
+            <label id="expense-custom-from-label" class="hidden">From <input type="date" id="expense-custom-from"></label>
+            <label id="expense-custom-to-label" class="hidden">To <input type="date" id="expense-custom-to"></label>
           </div>
           <p class="hint-text no-print hidden" id="expense-filter-summary"></p>
           <div class="table-wrap"><table class="table" id="table-expenses"><thead>

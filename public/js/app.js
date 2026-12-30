@@ -779,19 +779,30 @@ function ensureInvoiceForBooking(bookingId) {
    Period/Date pair (same Daily/Weekly/Monthly/Yearly/All Time
    options as Reports) and returns the matching {from, to} date
    range, or null for "All Time" (no date filtering at all). */
-function getPeriodFilterRange(periodId, dateId) {
-  const periodSelect = document.getElementById(periodId);
+function getPeriodFilterRange(periodId, dateId, customFromId, customToId) {
+  const period = document.getElementById(periodId).value;
   const dateInput = document.getElementById(dateId);
-  const period = periodSelect.value;
-  dateInput.classList.toggle('hidden', period === 'alltime');
+  const isCustom = period === 'custom';
+  dateInput.classList.toggle('hidden', isCustom || period === 'alltime');
   if (!dateInput.value) dateInput.value = TODAY();
+  if (customFromId && customToId) {
+    document.getElementById(customFromId + '-label').classList.toggle('hidden', !isCustom);
+    document.getElementById(customToId + '-label').classList.toggle('hidden', !isCustom);
+  }
   if (period === 'alltime') return null;
+  if (isCustom) {
+    const from = document.getElementById(customFromId).value;
+    const to = document.getElementById(customToId).value;
+    if (!from || !to) return { invalid: 'Select both a start date and an end date.' };
+    if (from > to) return { invalid: 'The start date must be on or before the end date.' };
+    return { from, to };
+  }
   return getReportRange(period, dateInput.value);
 }
 
 function renderInvoices() {
   const filter = document.getElementById('billing-filter-status').value;
-  const range = getPeriodFilterRange('billing-filter-period', 'billing-filter-date');
+  const range = getPeriodFilterRange('billing-filter-period', 'billing-filter-date', 'billing-custom-from', 'billing-custom-to');
   const body = document.querySelector('#table-invoices tbody');
   body.innerHTML = '';
   let list = state.invoices.slice().sort((a, b) => {
@@ -800,10 +811,11 @@ function renderInvoices() {
     return b.number.localeCompare(a.number, undefined, { numeric: true });
   });
   if (filter) list = list.filter(i => invoiceStatus(i) === filter);
-  if (range) list = list.filter(i => i.createdAt >= range.from && i.createdAt <= range.to);
+  if (range && !range.invalid) list = list.filter(i => localDateStr(new Date(i.createdAt)) >= range.from && localDateStr(new Date(i.createdAt)) <= range.to);
   const billingNotes = [];
   if (filter) billingNotes.push('status \u201C' + filter + '\u201D');
-  if (range) billingNotes.push(PERIOD_LABELS[document.getElementById('billing-filter-period').value] + ' ' + (range.from === range.to ? range.from : range.from + ' \u2192 ' + range.to));
+  if (range && range.invalid) billingNotes.push(range.invalid);
+  else if (range) billingNotes.push((document.getElementById('billing-filter-period').value === 'custom' ? 'Custom range ' : PERIOD_LABELS[document.getElementById('billing-filter-period').value] + ' ') + (range.from === range.to ? range.from : range.from + ' → ' + range.to));
   const billingSummary = document.getElementById('billing-filter-summary');
   if (billingSummary) {
     if (billingNotes.length) {
@@ -1531,7 +1543,7 @@ function renderExpenseTable() {
   const search = (document.getElementById('expense-search').value || '').toLowerCase();
   const category = document.getElementById('expense-filter-category').value;
   const status = document.getElementById('expense-filter-status').value;
-  const range = getPeriodFilterRange('expense-filter-period', 'expense-filter-date');
+  const range = getPeriodFilterRange('expense-filter-period', 'expense-filter-date', 'expense-custom-from', 'expense-custom-to');
   const body = document.querySelector('#table-expenses tbody');
   body.innerHTML = '';
 
@@ -1539,7 +1551,7 @@ function renderExpenseTable() {
   if (status === 'active') list = list.filter(e => !e.voided);
   else if (status === 'voided') list = list.filter(e => !!e.voided);
   if (category) list = list.filter(e => e.category === category);
-  if (range) list = list.filter(e => e.date >= range.from && e.date <= range.to);
+  if (range && !range.invalid) list = list.filter(e => e.date >= range.from && e.date <= range.to);
   if (search) {
     list = list.filter(e =>
       e.description.toLowerCase().includes(search) || (e.vendor || '').toLowerCase().includes(search)
@@ -1547,7 +1559,8 @@ function renderExpenseTable() {
   }
 
   const filterNotes = [];
-  if (range) filterNotes.push(PERIOD_LABELS[document.getElementById('expense-filter-period').value] + ' ' + (range.from === range.to ? range.from : range.from + ' \u2192 ' + range.to));
+  if (range && range.invalid) filterNotes.push(range.invalid);
+  else if (range) filterNotes.push((document.getElementById('expense-filter-period').value === 'custom' ? 'Custom range ' : PERIOD_LABELS[document.getElementById('expense-filter-period').value] + ' ') + (range.from === range.to ? range.from : range.from + ' → ' + range.to));
   if (category) filterNotes.push('category \u201C' + category + '\u201D');
   if (search) filterNotes.push('search \u201C' + document.getElementById('expense-search').value.trim() + '\u201D');
   const summaryEl = document.getElementById('expense-filter-summary');
@@ -3144,6 +3157,8 @@ function init() {
   document.getElementById('billing-filter-status').addEventListener('change', renderInvoices);
   document.getElementById('billing-filter-period').addEventListener('change', renderInvoices);
   document.getElementById('billing-filter-date').addEventListener('change', renderInvoices);
+  document.getElementById('billing-custom-from').addEventListener('change', renderInvoices);
+  document.getElementById('billing-custom-to').addEventListener('change', renderInvoices);
   document.getElementById('report-date').addEventListener('change', renderReports);
   document.getElementById('report-period').addEventListener('change', renderReports);
   document.getElementById('report-custom-from').addEventListener('change', renderReports);
@@ -3159,6 +3174,8 @@ function init() {
   document.getElementById('salary-payment-filter-status').addEventListener('change', renderPayroll);
   document.getElementById('expense-filter-period').addEventListener('change', renderExpenseTable);
   document.getElementById('expense-filter-date').addEventListener('change', renderExpenseTable);
+  document.getElementById('expense-custom-from').addEventListener('change', renderExpenseTable);
+  document.getElementById('expense-custom-to').addEventListener('change', renderExpenseTable);
 
   // CSV exports
   document.getElementById('btn-export-bookings').addEventListener('click', exportBookingsCSV);
