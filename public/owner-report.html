@@ -81,9 +81,12 @@ td{padding:9px 6px;border-bottom:1px solid var(--line);}
             <option value="weekly">Weekly</option>
             <option value="monthly">Monthly</option>
             <option value="yearly">Yearly</option>
+            <option value="custom">Custom range</option>
             <option value="alltime">All Time</option>
           </select></label>
-          <label>Date<input type="date" id="report-date"></label>
+          <label id="report-date-label">Date<input type="date" id="report-date"></label>
+          <label id="custom-from-label" class="hidden">From<input type="date" id="custom-from"></label>
+          <label id="custom-to-label" class="hidden">To<input type="date" id="custom-to"></label>
           <button class="btn-ghost" id="btn-today">Today</button>
           <button class="btn-ghost" id="btn-export">Export CSV</button>
           <button class="btn-accent" id="btn-refresh">Refresh</button>
@@ -378,21 +381,49 @@ async function loadAll() {
   if (!cfg) return;
   var period = document.getElementById('report-period').value;
   var dateStr = document.getElementById('report-date').value || todayStr();
-  document.getElementById('report-date').classList.toggle('hidden', period === 'alltime');
-  document.getElementById('btn-today').classList.toggle('hidden', period === 'alltime');
-  setStatus('Loading\u2026');
+  var customFrom = document.getElementById('custom-from').value;
+  var customTo = document.getElementById('custom-to').value;
+  var isCustom = period === 'custom';
+  document.getElementById('report-date-label').classList.toggle('hidden', isCustom || period === 'alltime');
+  document.getElementById('custom-from-label').classList.toggle('hidden', !isCustom);
+  document.getElementById('custom-to-label').classList.toggle('hidden', !isCustom);
+  document.getElementById('btn-today').classList.toggle('hidden', isCustom || period === 'alltime');
+  setStatus('Loading…');
   try {
-    var range = getRangeUTC(period, dateStr);
+    var range;
+    if (isCustom) {
+      if (!customFrom || !customTo) {
+        setStatus('Select both a start date and an end date for the custom report.', 'error');
+        lastData = null; lastRange = null;
+        return;
+      }
+      if (customFrom > customTo) {
+        setStatus('The start date must be on or before the end date.', 'error');
+        lastData = null; lastRange = null;
+        return;
+      }
+      var startLocal = new Date(customFrom + 'T00:00:00');
+      var endLocalExclusive = new Date(customTo + 'T00:00:00');
+      endLocalExclusive.setDate(endLocalExclusive.getDate() + 1);
+      range = { from: startLocal.toISOString(), to: endLocalExclusive.toISOString(), fromLocal: customFrom, toLocal: customTo };
+    } else {
+      range = getRangeUTC(period, dateStr);
+    }
     lastRange = range;
     var data = await fetchReportRange(cfg, range.from, range.to);
     lastData = data;
     renderReport(data);
-    var rangeLabel = period === 'alltime' ? 'everything on record' : (range.fromLocal === range.toLocal ? range.fromLocal : range.fromLocal + ' \u2192 ' + range.toLocal);
-    setStatus('Loaded ' + rangeLabel + ' \u00b7 last refreshed ' + new Date().toLocaleTimeString(), 'ok');
+    var rangeLabel = period === 'alltime' ? 'everything on record' : (range.fromLocal === range.toLocal ? range.fromLocal : range.fromLocal + ' → ' + range.toLocal);
+    setStatus('Loaded ' + rangeLabel + ' · last refreshed ' + new Date().toLocaleTimeString(), 'ok');
   } catch (err) {
     setStatus('Could not load report: ' + err.message, 'error');
   }
-  loadTrend(cfg, period, dateStr);
+  if (isCustom) {
+    document.querySelector('#t-trend tbody').innerHTML = '<tr class="muted-row"><td colspan="5">Trend comparison is not displayed for a custom date range.</td></tr>';
+    document.getElementById('trend-title').textContent = 'Custom range';
+  } else {
+    loadTrend(cfg, period, dateStr);
+  }
 }
 
 function exportReport() {
@@ -452,9 +483,19 @@ document.getElementById('btn-today').addEventListener('click', function () {
 });
 document.getElementById('report-date').addEventListener('change', loadAll);
 document.getElementById('report-period').addEventListener('change', loadAll);
+document.getElementById('custom-from').addEventListener('change', function () {
+  if (document.getElementById('custom-from').value && !document.getElementById('custom-to').value) {
+    document.getElementById('custom-to').value = todayStr();
+  }
+  loadAll();
+});
+document.getElementById('custom-to').addEventListener('change', loadAll);
 
 (function init() {
   document.getElementById('report-date').value = todayStr();
+  document.getElementById('custom-to').value = todayStr();
+  var defaultStart = new Date(); defaultStart.setDate(defaultStart.getDate() - 6);
+  document.getElementById('custom-from').value = localDateStr(defaultStart);
   var cfg = getConfig();
   if (cfg && cfg.backendUrl) {
     var fixed = normalizeBackendUrl(cfg.backendUrl);
