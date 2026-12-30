@@ -281,9 +281,12 @@
               <option value="weekly">Weekly</option>
               <option value="monthly">Monthly</option>
               <option value="yearly">Yearly</option>
+              <option value="custom">Custom Range</option>
               <option value="alltime">All Time</option>
             </select>
-            <input type="date" id="report-date">
+            <label id="report-date-label"><span class="sr-only">Report date</span><input type="date" id="report-date"></label>
+            <label id="report-custom-from-label" class="hidden">From <input type="date" id="report-custom-from"></label>
+            <label id="report-custom-to-label" class="hidden">To <input type="date" id="report-custom-to"></label>
             <button class="btn btn-ghost" id="btn-report-today">Today</button>
             <button class="btn btn-ghost" id="btn-export-report">Export CSV</button>
             <button class="btn btn-ghost" id="btn-print-report">Print</button>
