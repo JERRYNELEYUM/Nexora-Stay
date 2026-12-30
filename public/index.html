@@ -858,7 +858,14 @@
    Kept separate from app.js since it's install-plumbing, not app logic. */
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('service-worker.js').catch(function (err) {
+    navigator.serviceWorker.register('service-worker.js').then(function (registration) {
+      // Check for a newly deployed app shell whenever the app starts online.
+      if (navigator.onLine && registration.update) registration.update().catch(function () {});
+      // Also check when an already-open app regains connectivity.
+      window.addEventListener('online', function () {
+        if (registration.update) registration.update().catch(function () {});
+      });
+    }).catch(function (err) {
       console.error('Service worker registration failed', err);
     });
   });
